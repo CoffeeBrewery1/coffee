@@ -1,0 +1,55 @@
+stages:
+  - build-and-publish
+
+variables:
+  ORAS_VERSION: "1.2.0"
+
+.bottle_template:
+  stage: build-and-publish
+  rules:
+    - changes:
+        - Formula/**/*
+  before_script:
+    - python3 -m pip install --upgrade pip
+    - pip install git+https://gitlab.com
+  script:
+    - |
+      # Detect changed formula file(s)
+      CHANGED_FORMULAS=$(git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA -- 'Formula/*.py' 'Formula/*.json')
+      for file in $CHANGED_FORMULAS; do
+        PKG_NAME=$(basename "$file" | sed -E 's/\.(py|json)$//')
+        echo "==> Building bottle for $PKG_NAME ($PLATFORM_TAG)"
+        
+        coffee install --build-bottle "$PKG_NAME"
+        coffee bottle "$PKG_NAME" --root-url="https://ghcr.io"
+        
+        BOTTLE_FILE=$(ls ${PKG_NAME}--*.${PLATFORM_TAG}.bottle.tar.gz)
+        PKG_VER=$(echo "$BOTTLE_FILE" | sed -E "s/^${PKG_NAME}--(.*)\.${PLATFORM_TAG}\.bottle\.tar\.gz$/\1/")
+        
+        echo "$GHCR_TOKEN" | oras login ghcr.io -u "$GHCR_USER" --password-stdin
+        oras push "ghcr.io/coffeebrewery/core/${PKG_NAME}:${PKG_VER}-${PLATFORM_TAG}" \
+          --artifact-type "application/vnd.homebrew.bottle.v1+tar+gzip" \
+          "${BOTTLE_FILE}:application/vnd.homebrew.bottle.v1+tar+gzip"
+      done
+
+build:linux:
+  extends: .bottle_template
+  image: ubuntu:24.04
+  variables:
+    PLATFORM_TAG: "x86_64_linux"
+  before_script:
+    - apt-get update && apt-get install -y python3 python3-pip git curl build-essential patchelf
+    - curl -LO "https://github.com{ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
+    - tar -zxf oras_${ORAS_VERSION}_linux_amd64.tar.gz && mv oras /usr/local/bin/
+    - !reference [.bottle_template, before_script]
+
+build:macos:
+  extends: .bottle_template
+  tags:
+    - saas-macos-medium-m1
+  variables:
+    PLATFORM_TAG: "arm64_sequoia"
+  before_script:
+    - curl -LO "https://github.com{ORAS_VERSION}/oras_${ORAS_VERSION}_darwin_arm64.tar.gz"
+    - tar -zxf oras_${ORAS_VERSION}_darwin_arm64.tar.gz && sudo mv oras /usr/local/bin/
+    - !reference [.bottle_template, before_script]
