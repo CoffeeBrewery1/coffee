@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coffee-pkg"
+version = "0.1.0"
+description = "The Missing Package Manager for macOS (or Linux) by CoffeeBrewery"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "CoffeeBrewery" }]
+
+[project.scripts]
+coffee = "coffeebrewery.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["coffeebrewery*"]
