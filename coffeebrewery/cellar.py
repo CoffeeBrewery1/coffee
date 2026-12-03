@@ -1,54 +1,60 @@
-import json
-import urllib.request
+import os
+import shutil
+import subprocess
+import tarfile
 from pathlib import Path
-from .config import GHCR_BASE
+from .config import CELLAR, PREFIX
 
-def get_ghcr_token(package: str) -> str:
-    scope = f"repository:coffeebrewery/core/{package}:pull"
-    url = f"https://ghcr.io{scope}"
-    req = urllib.request.Request(url)
-    with urllib.request.urlopen(req) as resp:
-        data = json.loads(resp.read().decode())
-        return data["token"]
+PLACEHOLDER = "@@HOMEBREW_PREFIX@@"
 
-def pull_bottle(package: str, version: str, platform_tag: str, dest_dir: Path) -> Path:
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    token = get_ghcr_token(package)
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json"
-    }
 
-    manifest_url = f"{GHCR_BASE}/{package}/manifests/{version}"
-    req = urllib.request.Request(manifest_url, headers=headers)
-    with urllib.request.urlopen(req) as resp:
-        manifest = json.loads(resp.read().decode())
+def extract_and_link(bottle_tar: Path, package: str, version: str) -> tuple[Path, int]:
+    keg_dir = CELLAR / package / version
+    if keg_dir.exists():
+        shutil.rmtree(keg_dir)
 
-    # Resolve platform-specific manifest if OCI Image Index is returned
-    if "manifests" in manifest:
-        target_digest = None
-        for m in manifest["manifests"]:
-            annotations = m.get("annotations", {})
-            if annotations.get("org.opencontainers.image.ref.name", "").endswith(platform_tag):
-                target_digest = m["digest"]
-                break
-        if not target_digest:
-            raise RuntimeError(f"No bottle found for platform {platform_tag}")
+    CELLAR.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(bottle_tar, "r:gz") as tar:
+        tar.extractall(path=CELLAR)
 
-        sub_req = urllib.request.Request(f"{GHCR_BASE}/{package}/manifests/{target_digest}", headers=headers)
-        with urllib.request.urlopen(sub_req) as resp:
-            manifest = json.loads(resp.read().decode())
+    file_count = 0
+    for root, _, files in os.walk(keg_dir):
+        for fname in files:
+            fpath = Path(root) / fname
+            file_count += 1
+            relocate_binary(fpath)
 
-    layer = manifest["layers"][0]
-    digest = layer["digest"]
-    filename = layer.get("annotations", {}).get(
-        "org.opencontainers.image.title",
-        f"{package}--{version}.{platform_tag}.bottle.tar.gz"
-    )
+    link_keg(keg_dir)
+    return keg_dir, file_count
 
-    out_path = dest_dir / filename
-    blob_req = urllib.request.Request(f"{GHCR_BASE}/{package}/blobs/{digest}", headers=headers)
-    with urllib.request.urlopen(blob_req) as resp, open(out_path, "wb") as f:
-        f.write(resp.read())
 
-    return out_path
+def relocate_binary(filepath: Path) -> None:
+    if filepath.is_symlink() or not filepath.is_file():
+        return
+    try:
+        content = filepath.read_bytes()
+        if PLACEHOLDER.encode() in content:
+            if content.startswith(b"\x7fELF") and shutil.which("patchelf"):
+                subprocess.run(
+                    ["patchelf", "--set-rpath", str(PREFIX / "lib"), str(filepath)],
+                    stderr=subprocess.DEVNULL,
+                )
+            else:
+                filepath.write_bytes(content.replace(PLACEHOLDER.encode(), str(PREFIX).encode()))
+    except OSError:
+        pass
+
+
+def link_keg(keg_dir: Path) -> None:
+    for subdir in ("bin", "sbin", "lib", "include", "share"):
+        src_sub = keg_dir / subdir
+        if not src_sub.exists():
+            continue
+        dst_sub = PREFIX / subdir
+        dst_sub.mkdir(parents=True, exist_ok=True)
+        for item in src_sub.iterdir():
+            target = dst_sub / item.name
+            if target.exists() or target.is_symlink():
+                target.unlink()
+            target.symlink_to(item)
+
