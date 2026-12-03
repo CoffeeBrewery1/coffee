@@ -173,7 +173,7 @@ def cmd_tap(args) -> None:
     if target.exists():
         opoo(f"Tap {args.repo} already tapped.")
         return
-    url = args.url or f"https://gitlab.com{user}/{repo}.git"
+    url = args.url or f"https://github.com{user}/{repo}.git"
     ohai(f"Tapping {args.repo}...")
     target.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "clone", url, str(target)], check=True)
