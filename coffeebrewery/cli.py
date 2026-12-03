@@ -206,7 +206,7 @@ def cmd_doctor(_args) -> None:
         opoo(f"{bin_path} is not in your PATH.")
         issues += 1
     if not (TAPS_DIR / "coffeebrewery-core").exists():
-        opoo("CoffeeBrewery/coffeebrewery-core tap is missing. Run `coffee tap CoffeeBrewery/coffeebrewery-core`.")
+        opoo("CoffeeBrewery/coffeebrewery-core tap is missing. Run `coffee tap CoffeeBrewery1/coffeebrewery-core`.")
         issues += 1
     if issues == 0:
         print("Your system is ready to brew.")
