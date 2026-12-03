@@ -35,6 +35,6 @@ compdef _coffee coffee"""
     if shell == "fish":
         return f"""complete -c coffee -f
 complete -c coffee -n "__fish_use_subcommand" -a "{COMMANDS}"
-complete -c coffee -n "__fish_seen_subcommand_from install uninstall bottle" -a "(ls {TAPS_DIR}/coffeebrewery-core/Formula 2>/dev/null | sed 's/\\.py\$//')" """
+complete -c coffee -n "__fish_seen_subcommand_from install uninstall bottle" -a "(ls {TAPS_DIR}/coffeebrewery-core/Formula 2>/dev/null | sed 's/\\.py\\$//')" """
 
     raise ValueError(f"Unsupported shell: {shell}")
