@@ -4,7 +4,7 @@ from pathlib import Path
 from .config import GHCR_BASE
 
 def get_ghcr_token(package: str) -> str:
-    scope = f"repository:coffeebrewery/core/{package}:pull"
+    scope = f"repository:coffeebrewery1/core/{package}:pull"
     url = f"https://ghcr.io{scope}"
     req = urllib.request.Request(url)
     with urllib.request.urlopen(req) as resp:
