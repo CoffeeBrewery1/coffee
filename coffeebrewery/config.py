@@ -2,8 +2,8 @@ import os
 import platform
 from pathlib import Path
 
-ORG_NAME = "CoffeeBrewery"
-CORE_REPO = f"https://gitlab.com/{ORG_NAME}/coffeebrewery-core.git"
+ORG_NAME = "CoffeeBrewery1"
+CORE_REPO = f"https://github.com/{ORG_NAME}/coffeebrewery-core.git"
 CASK_REPO = f"https://github.com/{ORG_NAME}/coffeebrewery-cask.git"
 GHCR_BASE = "https://ghcr.io"
 
